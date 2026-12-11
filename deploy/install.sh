@@ -110,15 +110,42 @@ MemoryMax=64M
 WantedBy=multi-user.target
 UNIT
 
-echo "== Caddy (HTTPS via Let's Encrypt)"
-if ! command -v caddy >/dev/null; then
-  apt-get update -q
-  apt-get install -y -q debian-keyring debian-archive-keyring apt-transport-https curl gnupg
-  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
-  apt-get update -q
-  apt-get install -y -q caddy
+echo "== Caddy (HTTPS via Let's Encrypt), official binary from GitHub, checksum-verified"
+# An earlier version of this script added Caddy's apt repo, which failed key verification. Remove it so apt stays clean.
+rm -f /etc/apt/sources.list.d/caddy-stable.list /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+if ! /usr/local/bin/caddy version >/dev/null 2>&1; then
+  tmp=$(mktemp -d)
+  ver=$(curl -fsSI https://github.com/caddyserver/caddy/releases/latest | grep -i '^location:' | tr -d '\r' | sed 's#.*/tag/v##')
+  [ -n "$ver" ] || { echo "Could not find the latest Caddy version." >&2; exit 1; }
+  echo "Caddy $ver"
+  url="https://github.com/caddyserver/caddy/releases/download/v$ver"
+  curl -fsSL "$url/caddy_${ver}_linux_amd64.tar.gz" -o "$tmp/caddy_${ver}_linux_amd64.tar.gz"
+  curl -fsSL "$url/caddy_${ver}_checksums.txt" -o "$tmp/checksums.txt"
+  (cd "$tmp" && grep " caddy_${ver}_linux_amd64.tar.gz\$" checksums.txt | sha512sum -c -)
+  tar -xzf "$tmp/caddy_${ver}_linux_amd64.tar.gz" -C "$tmp" caddy
+  install -m 755 "$tmp/caddy" /usr/local/bin/caddy
+  rm -rf "$tmp"
 fi
+id caddy >/dev/null 2>&1 || useradd --system --home /var/lib/caddy --create-home --shell /usr/sbin/nologin caddy
+mkdir -p /etc/caddy
+cat > /etc/systemd/system/caddy.service <<UNIT
+[Unit]
+Description=Caddy reverse proxy for my-service
+After=network-online.target
+
+[Service]
+User=caddy
+Group=caddy
+ExecStart=/usr/local/bin/caddy run --environ --config /etc/caddy/Caddyfile
+ExecReload=/usr/local/bin/caddy reload --config /etc/caddy/Caddyfile --force
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+Environment=XDG_DATA_HOME=/var/lib/caddy XDG_CONFIG_HOME=/var/lib/caddy
+Restart=on-failure
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
+UNIT
 mkdir -p /etc/systemd/system/caddy.service.d
 printf '[Service]\nMemoryMax=96M\n' > /etc/systemd/system/caddy.service.d/memory.conf
 cat > /etc/caddy/Caddyfile <<CADDY
