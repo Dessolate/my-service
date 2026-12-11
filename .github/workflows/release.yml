@@ -1,0 +1,56 @@
+# Builds the files deploy/install.sh needs for a plain systemd install (no Docker):
+#   my-service-linux-amd64.tar.gz  binary (built on Ubuntu 22.04 for glibc compatibility) + web/dist + skills
+#   mstack-auth.tar.gz             mstack's Better Auth server with production node_modules + built web UI
+# and publishes them to the rolling "latest" GitHub release.
+name: Release (systemd bundle)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  MSTACK_COMMIT: 2dbe531713cb18edc52e658e4211c13d366f345e
+
+jobs:
+  bundle:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      - name: Build my-service
+        run: |
+          cargo build --release
+          (cd web && npm ci --no-audit --no-fund && npm run build)
+          mkdir -p out/my-service
+          cp target/release/my-service out/my-service/
+          cp -r web/dist out/my-service/web
+          cp -r skills out/my-service/skills
+          tar -C out -czf my-service-linux-amd64.tar.gz my-service
+
+      - name: Build mstack auth
+        run: |
+          git clone https://github.com/markustripp/mstack.git /tmp/mstack
+          git -C /tmp/mstack checkout "$MSTACK_COMMIT"
+          cd /tmp/mstack/services/auth
+          (cd web && npm ci --no-audit --no-fund && npm run build)
+          npm ci --omit=dev --no-audit --no-fund
+          mkdir -p "$GITHUB_WORKSPACE/out/mstack-auth"
+          cp -r server.mjs package.json node_modules "$GITHUB_WORKSPACE/out/mstack-auth/"
+          cp -r web/dist "$GITHUB_WORKSPACE/out/mstack-auth/web"
+          tar -C "$GITHUB_WORKSPACE/out" -czf "$GITHUB_WORKSPACE/mstack-auth.tar.gz" mstack-auth
+
+      - name: Publish "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create latest my-service-linux-amd64.tar.gz mstack-auth.tar.gz deploy/install.sh \
+            --title "latest ($GITHUB_SHA)" --notes "Built from $GITHUB_SHA" --target "$GITHUB_SHA"
