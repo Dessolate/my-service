@@ -1,0 +1,15 @@
+target/
+node_modules/
+dist/
+.next/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+data/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.db
+*.db-wal
+*.db-shm

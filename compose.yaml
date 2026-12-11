@@ -1,0 +1,21 @@
+# Uncloud deploy file for my-service (from mstack infra/uncloud/compose.yaml).
+# Fill in DOMAIN, the GHCR owner and the auth service before `uc deploy -f compose.yaml -y`.
+services:
+  my-service:
+    image: ghcr.io/dessolate/my-service:latest
+    x-ports:
+      - my-service.DOMAIN:3080/https
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3080"
+      MSTACK_URL: "https://my-service.DOMAIN"
+      MSTACK_DATA_DIR: "/data"
+      AUTH_ISSUERS: "https://auth.DOMAIN/api/auth"
+      MSTACK_EVENT_URL: "${MSTACK_EVENT_URL}"
+      MSTACK_EVENT_SECRET: "${MSTACK_EVENT_SECRET}"
+      RUST_LOG: "my_service=info,warn"
+    volumes:
+      - my-service-data:/data
+
+volumes:
+  my-service-data:
