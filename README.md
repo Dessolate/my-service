@@ -14,4 +14,4 @@ cd web && npm run lint && npm run typecheck && npm run build
 
 ## Deploy
 
-CI (`.github/workflows/deploy.yml`) builds an ARM64 image to `ghcr.io/dessolate/my-service` on every push to `main`. Deploying to Uncloud follows mstack's `mstack-deploy` skill: provision a host, `uc machine init`, point DNS, run the auth service, fill in `DOMAIN` in `compose.yaml`, then add the `UNCLOUD_CONFIG_B64` and `DEPLOY_SSH_KEY` repo secrets.
+CI (`.github/workflows/deploy.yml`) builds a linux/amd64 image to `ghcr.io/dessolate/my-service` on every push to `main`. Deploying to Uncloud follows mstack's `mstack-deploy` skill: provision a host, `uc machine init`, point DNS, run the auth service, fill in `DOMAIN` in `compose.yaml`, then add the `UNCLOUD_CONFIG_B64` and `DEPLOY_SSH_KEY` repo secrets.

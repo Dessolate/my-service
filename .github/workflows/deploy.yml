@@ -1,6 +1,7 @@
-# From mstack infra/ci/deploy.yml. Uses GitHub's own ARM64 runners instead of Blacksmith.
+# From mstack infra/ci/deploy.yml. Builds linux/amd64 on GitHub runners, because the target VPS is x86_64.
+# For an ARM64 host (mstack default), switch runs-on to ubuntu-24.04-arm and platforms to linux/arm64.
 # The deploy step is skipped until the UNCLOUD_CONFIG_B64 and DEPLOY_SSH_KEY secrets exist.
-name: Build & Deploy (ARM64)
+name: Build & Deploy
 
 on:
   push:
@@ -14,7 +15,7 @@ permissions:
 
 jobs:
   build-and-deploy:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -49,7 +50,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/arm64
+          platforms: linux/amd64
           push: ${{ github.event_name != 'pull_request' }}
           tags: |
             ${{ env.IMAGE }}:latest
